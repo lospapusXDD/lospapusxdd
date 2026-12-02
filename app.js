@@ -16,13 +16,21 @@ document.addEventListener('DOMContentLoaded', () => {
     initAdmin();
     applySavedTheme();
     applyMaintenance();
-    if (typeof AOS !== 'undefined') AOS.init({ duration: 800, once: true });
     forceLogin();
-    refreshRobloxPresence();
+    initUI();
     setInterval(() => { if (document.getElementById('page-nicks')?.classList.contains('active')) refreshRobloxPresence(); }, 60000);
 });
 
-// ===== NAVEGACIÃ“N ENTRE PÃGINAS =====
+// ===== NAVEGACIÓN ENTRE PÁGINAS =====
+const PAGE_META = {
+    home: ['fa-house', 'Inicio'], nosotros: ['fa-users', 'Nosotros'], chat: ['fa-comments', 'Chat en Vivo'],
+    nicks: ['fa-address-card', 'Nicks'], cumples: ['fa-cake-candles', 'Cumpleaños'], comida: ['fa-utensils', 'Comida'],
+    personajes: ['fa-mask', 'Personajes'], ranking: ['fa-ranking-star', 'Ranking'], muertes: ['fa-skull-crossbones', 'Muertes'],
+    scripts: ['fa-code', 'Scripts'], optiroblox: ['fa-gauge-high', 'Roblox PC'], excusas: ['fa-dice', 'Excusas'],
+    terminal: ['fa-terminal', 'Terminal'], anime: ['fa-tv', 'Anime Hub'], linux: ['fa-linux', 'Linux OS'],
+    sugerencias: ['fa-lightbulb', 'Sugerencias'], admin: ['fa-user-shield', 'Admin Panel']
+};
+
 function switchPage(pageId, el) {
     const pages = document.querySelectorAll('.page');
     pages.forEach(p => p.classList.remove('active'));
@@ -36,15 +44,156 @@ function switchPage(pageId, el) {
     if (el && el.classList.contains('sidebar-link')) el.classList.add('active');
     else if (match) match.classList.add('active');
 
-    if (pageId === 'nicks') refreshRobloxPresence();
-}
+    const meta = PAGE_META[pageId];
+    const ht = document.getElementById('header-title');
+    if (meta && ht) ht.innerHTML = `<i class="${pageId === 'linux' ? 'fa-brands' : 'fa-solid'} ${meta[0]}"></i> <span>${meta[1]}</span>`;
+    if (meta) document.title = (pageId === 'home' ? 'Los Papus • El Grupo Más Tóxico de Roblox' : meta[1] + ' · Los Papus');
 
+    closeMobileMenu();
+    window.scrollTo(0, 0);
+    if (pageId === 'nicks') refreshRobloxPresence();
+    if (pageId === 'chat' && getSessionNick()) loadChat();
+    requestAnimationFrame(observeReveals);
+}
 // ===== TOGGLE SIDEBAR =====
+function isMobileLayout() { return window.matchMedia('(max-width: 900px)').matches; }
+
 function toggleSidebar() {
     const sidebar = document.getElementById('sidebar');
-    if (sidebar) sidebar.classList.toggle('collapsed');
+    if (!sidebar) return;
+    if (isMobileLayout()) {
+        const open = !sidebar.classList.contains('open');
+        sidebar.classList.toggle('open', open);
+        document.body.classList.toggle('menu-open', open);
+    } else {
+        sidebar.classList.toggle('collapsed');
+    }
 }
 
+function closeMobileMenu() {
+    const sidebar = document.getElementById('sidebar');
+    if (sidebar) sidebar.classList.remove('open');
+    document.body.classList.remove('menu-open');
+}
+
+function sidebarUserClick() {
+    if (getSessionNick()) openOnboarding(true);
+    else showAuthOverlay();
+}
+
+// ===== UI GENERAL: toasts, empty states, avatares, efectos =====
+function toast(msg) {
+    const el = document.getElementById('pp-toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function emptyState(emoji, title, text, withLogin) {
+    const logged = !!getSessionNick();
+    const cta = (withLogin && !logged)
+        ? '<button class="btn-submit" onclick="showAuthOverlay()"><i class="fa-solid fa-right-to-bracket"></i> Ingresar al clan</button>'
+        : (withLogin && logged ? '<button class="btn-submit" onclick="openOnboarding(true)"><i class="fa-solid fa-id-card"></i> Completar mi perfil</button>' : '');
+    return `<div class="empty-state"><div class="es-emoji">${emoji}</div><h4>${esc(title)}</h4><p>${esc(text)}</p>${cta}</div>`;
+}
+
+function memberEmptyState(emoji, what) {
+    if (!getSessionNick()) return emptyState(emoji, 'Ingresá para ver ' + what, 'Esta sección muestra los perfiles del clan y solo se ve con tu cuenta (la misma de PapusBank).', true);
+    return emptyState(emoji, 'Todavía no hay ' + what, 'Completá tu perfil para aparecer acá y que el clan te conozca.', true);
+}
+
+const AVATAR_GRADS = [
+    ['#00d4ff', '#00ffaa'], ['#c86bff', '#00d4ff'], ['#ff4466', '#ffd166'], ['#00ffaa', '#ffd166'], ['#ff7ac8', '#c86bff'], ['#3d7bff', '#00d4ff']
+];
+function nickHash(name) { let h = 0; for (let i = 0; i < (name || '').length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0; return h; }
+function avatarHtml(nick, size, robloxUser) {
+    const g = AVATAR_GRADS[nickHash(nick) % AVATAR_GRADS.length];
+    const url = robloxUser ? robloxHeadshot(robloxUser) : (memberAvatarUrl(nick));
+    const cls = 'avatar' + (size ? ' ' + size : '');
+    const initial = esc((nick || '?').charAt(0).toUpperCase());
+    return `<div class="${cls}" style="background:linear-gradient(135deg,${g[0]},${g[1]});">${url ? `<img src="${esc(url)}" alt="" loading="lazy" onerror="this.remove()">` : ''}${url ? '' : initial}</div>`;
+}
+function memberAvatarUrl(nick) {
+    const m = memberByNick(nick);
+    if (!m) return null;
+    const first = splitRobloxNicks(m)[0];
+    return first ? robloxHeadshot(first) : null;
+}
+function memberBanner(nick) {
+    const g = AVATAR_GRADS[nickHash(nick) % AVATAR_GRADS.length];
+    return `<div class="member-banner" style="background:linear-gradient(135deg,${g[0]}55,${g[1]}22);"></div>`;
+}
+
+function updateSessionChrome() {
+    const nick = getSessionNick();
+    const nameEl = document.getElementById('sidebar-user-name');
+    const subEl = document.getElementById('sidebar-user-sub');
+    const avEl = document.getElementById('sidebar-avatar');
+    const heroBtn = document.getElementById('hero-login-btn');
+    if (nameEl) nameEl.textContent = nick || 'Invitado';
+    if (subEl) subEl.textContent = nick ? (isCurrentUserAdmin() ? '👑 Admin del clan' : '● Conectado') : 'Tocá para ingresar';
+    if (avEl) avEl.outerHTML = nick ? avatarHtml(nick).replace('class="avatar"', 'class="avatar" id="sidebar-avatar"') : '<div class="avatar" id="sidebar-avatar"><i class="fa-solid fa-user"></i></div>';
+    const uw = document.querySelector('#user-widget .avatar');
+    if (uw) uw.outerHTML = nick ? avatarHtml(nick) : '<div class="avatar"><i class="fa-solid fa-user"></i></div>';
+    if (heroBtn) heroBtn.style.display = nick ? 'none' : '';
+    updateAdminUI();
+}
+
+function updateAdminUI() {
+    const admin = isCurrentUserAdmin();
+    document.body.classList.toggle('is-admin', admin);
+    if (!admin && document.getElementById('page-admin')?.classList.contains('active') && !getSessionNick()) {
+        // el panel sigue mostrando su gate; nada más que hacer
+    }
+}
+
+function initUI() {
+    // header con sombra al scrollear
+    const hdr = document.getElementById('main-header');
+    window.addEventListener('scroll', () => { if (hdr) hdr.classList.toggle('is-scrolled', window.scrollY > 8); }, { passive: true });
+    // brillo que sigue al mouse en tarjetas
+    document.addEventListener('pointermove', (e) => {
+        const card = e.target.closest && e.target.closest('.card');
+        if (!card) return;
+        const r = card.getBoundingClientRect();
+        card.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100) + '%');
+        card.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100) + '%');
+    }, { passive: true });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMobileMenu(); });
+    window.addEventListener('resize', () => { if (!isMobileLayout()) closeMobileMenu(); });
+    renderSugerencias();
+    renderHomeCovers();
+    if (typeof renderDistros === 'function') renderDistros('');
+    if (typeof renderAnimes === 'function') renderAnimes('');
+    updateSessionChrome();
+    renderAllContent();
+    const active = document.querySelector('.page.active');
+    if (active) switchPage(active.id.replace('page-', ''));
+}
+
+let _revealObs = null;
+function observeReveals() {
+    if (!('IntersectionObserver' in window)) return;
+    if (!_revealObs) _revealObs = new IntersectionObserver((entries) => {
+        entries.forEach(en => { if (en.isIntersecting) { en.target.classList.add('in'); _revealObs.unobserve(en.target); } });
+    }, { rootMargin: '0px 0px -40px 0px' });
+    document.querySelectorAll('.page.active .reveal:not(.in)').forEach(el => _revealObs.observe(el));
+}
+
+function renderHomeCovers() {
+    const strip = document.getElementById('home-cover-strip');
+    if (!strip || !window.ANIMES) return;
+    const picks = ['Frieren', 'Chainsaw Man', 'Jujutsu Kaisen', 'Steins;Gate', 'Vinland Saga', 'Cyberpunk: Edgerunners', 'Mob Psycho 100', 'Made in Abyss', 'Bocchi the Rock', 'Spy x Family', 'Solo Leveling', 'Attack on Titan'];
+    strip.innerHTML = picks.map(n => window.ANIMES.find(a => a.n === n)).filter(Boolean).map(a =>
+        `<div class="mini-cover" onclick="openAnimeSearch('${jsAttr(a.n)}')" title="${esc(a.n)}"><img src="${animeCover(a.n)}" alt="${esc(a.n)}" loading="lazy" width="120" height="180"><span>${esc(a.n)}</span></div>`).join('');
+}
+function openAnimeSearch(name) {
+    switchPage('anime');
+    const s = document.getElementById('anime-search');
+    if (s) { s.value = name; renderAnimes(name); }
+}
 // ===== AUTH / LOGIN =====
 let _authHideTimer = null;
 
@@ -104,9 +253,10 @@ function applySessionUI(nick) {
     if (userWidgetName) {
         userWidgetName.innerHTML = `<i class="fa-solid fa-circle-check" style="color:var(--secondary);font-size:12px;"></i> ${esc(nick)}`;
     }
-    if (logoutBtn) logoutBtn.style.display = 'inline-block';
-    if (profileBtn) profileBtn.style.display = 'inline-block';
+    if (logoutBtn) logoutBtn.style.display = 'inline-flex';
+    if (profileBtn) profileBtn.style.display = 'inline-flex';
     if (userWidget) userWidget.style.display = 'none';
+    updateSessionChrome();
 }
 
 function restoreSession() {
@@ -145,8 +295,10 @@ function logout() {
     if (profileBtn) profileBtn.style.display = 'none';
     if (userWidget) userWidget.style.display = 'flex';
     closeOnboarding();
+    updateSessionChrome();
     showAuthOverlay();
     renderAllContent();
+    loadChat();
 }
 
 function hashPass(p, salt) {
@@ -156,6 +308,65 @@ function hashPass(p, salt) {
     let h2 = 0x811c9dc5;
     for (let i = 0; i < salted.length; i++) h2 = Math.imul(h2 ^ salted.charCodeAt(i), 0x01000193);
     return 's2_' + (h >>> 0).toString(36) + (h2 >>> 0).toString(36) + salted.length.toString(36);
+}
+
+// ===== MODAL 2FA (reemplaza al prompt del navegador) =====
+function ask2FACode(verify) {
+    return new Promise((resolve) => {
+        const modal = document.getElementById('twofa-modal');
+        const row = document.getElementById('twofa-otp');
+        const errEl = document.getElementById('twofa-error');
+        const ok = document.getElementById('twofa-ok');
+        const cancel = document.getElementById('twofa-cancel');
+        if (!modal || !row) { resolve(null); return; }
+        const inputs = [...row.querySelectorAll('input')];
+        inputs.forEach(i => { i.value = ''; });
+        if (errEl) errEl.textContent = '';
+        modal.classList.add('open');
+        setTimeout(() => inputs[0].focus(), 50);
+        let busy = false;
+        const code = () => inputs.map(i => i.value).join('');
+        const done = (val) => {
+            modal.classList.remove('open');
+            inputs.forEach(i => { i.oninput = i.onkeydown = i.onpaste = null; });
+            ok.onclick = cancel.onclick = null;
+            resolve(val);
+        };
+        const submit = async () => {
+            if (busy) return;
+            const c = code();
+            if (!/^\d{6}$/.test(c)) { if (errEl) errEl.textContent = 'Escribí los 6 dígitos.'; row.classList.remove('shake'); void row.offsetWidth; row.classList.add('shake'); return; }
+            busy = true; ok.disabled = true; ok.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Verificando...';
+            try { const r = await verify(c); done(r); }
+            catch (e) {
+                if (errEl) errEl.textContent = e.message || 'Código incorrecto.';
+                row.classList.remove('shake'); void row.offsetWidth; row.classList.add('shake');
+                inputs.forEach(i => { i.value = ''; }); inputs[0].focus();
+            } finally { busy = false; ok.disabled = false; ok.innerHTML = '<i class="fa-solid fa-check"></i> Verificar'; }
+        };
+        inputs.forEach((inp, idx) => {
+            inp.oninput = () => {
+                inp.value = inp.value.replace(/\D/g, '').slice(-1);
+                if (inp.value && idx < inputs.length - 1) inputs[idx + 1].focus();
+                if (code().length === 6) submit();
+            };
+            inp.onkeydown = (e) => {
+                if (e.key === 'Backspace' && !inp.value && idx > 0) inputs[idx - 1].focus();
+                if (e.key === 'Enter') submit();
+                if (e.key === 'Escape') done(null);
+            };
+            inp.onpaste = (e) => {
+                const txt = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '').slice(0, 6);
+                if (!txt) return;
+                e.preventDefault();
+                txt.split('').forEach((d, k) => { if (inputs[k]) inputs[k].value = d; });
+                (inputs[txt.length] || inputs[5]).focus();
+                if (txt.length === 6) submit();
+            };
+        });
+        ok.onclick = submit;
+        cancel.onclick = () => done(null);
+    });
 }
 
 function fbReady() { return !!(window._db && window._fbGetDoc && window._fbDoc); }
@@ -183,21 +394,23 @@ async function doLogin() {
         const storedNick = (res && res.nick) || nick.toLowerCase();
         if (res.twofaRequired || res.twofa_required) {
             if (err) err.innerText = 'Tu cuenta tiene verificación de 2 pasos activada.';
-            const code = prompt('Ingresá el código de 6 dígitos de tu app autenticadora:');
-            if (!code) return;
-            try {
-                const conf = await apiFetch('POST', '/auth/2fa/confirm', { tempToken: res.tempToken, code: String(code).trim() });
-                const token = conf && (conf.accessToken || conf.token);
-                if (!token) { if (err) err.innerText = 'Código incorrecto.'; return; }
-                window._apiToken = token;
-                localStorage.setItem('papus_jwt', token);
-                const finalNick = (conf && conf.nick) || storedNick;
-                saveSession(finalNick, (conf && conf.hash) || res.hash || hashPass(pass, nick.toLowerCase()));
-                checkOnboarding(finalNick);
-            } catch (e2) {
-                const m2 = String(e2.message || '');
-                if (err) err.innerText = /interno|interna|500/i.test(m2) ? 'Error del servidor, volvé a intentar.' : 'Código 2FA incorrecto o expirado.';
-            }
+            const conf = await ask2FACode(async (code) => {
+                try {
+                    return await apiFetch('POST', '/auth/2fa/confirm', { tempToken: res.tempToken, code: String(code).trim() });
+                } catch (e2) {
+                    const m2 = String(e2.message || '');
+                    throw new Error(/interno|interna|500/i.test(m2) ? 'Error del servidor, volvé a intentar.' : 'Código incorrecto o expirado.');
+                }
+            });
+            if (!conf) { if (err) err.innerText = 'Verificación cancelada.'; return; }
+            const token = conf && (conf.accessToken || conf.token);
+            if (!token) { if (err) err.innerText = 'Código incorrecto.'; return; }
+            window._apiToken = token;
+            localStorage.setItem('papus_jwt', token);
+            const finalNick = (conf && conf.nick) || storedNick;
+            if (err) err.innerText = '';
+            saveSession(finalNick, (conf && conf.hash) || res.hash || hashPass(pass, nick.toLowerCase()));
+            checkOnboarding(finalNick);
             return;
         }
         const token = res && (res.accessToken || res.token);
@@ -410,9 +623,10 @@ async function saveOnboarding() {
 function initTyped() {
     if (typeof Typed !== 'undefined') {
         new Typed('.typing', {
-            strings: ['en Roblox ðŸ’€', 'cuando pierde en Blox Fruits ðŸŽ', 'con los combos de Gabriel ðŸ‘‘', 'y domina el server ðŸ”¥'],
-            typeSpeed: 60,
-            backSpeed: 40,
+            strings: ['domina el server 🔥', 'farmea Blox Fruits 🍎', 'spamea combos en Rivals 🎯', 'nunca pierde (según ellos) 😎', 'tiene su propio banco 💸'],
+            typeSpeed: 55,
+            backSpeed: 30,
+            backDelay: 1600,
             loop: true
         });
     }
@@ -422,7 +636,7 @@ function initTyped() {
 function filterScripts(category) {
     document.querySelectorAll('.script-card').forEach(card => {
         const game = card.getAttribute('data-game');
-        card.style.display = (category === 'all' || game === category) ? 'block' : 'none';
+        card.style.display = (category === 'all' || game === category) ? '' : 'none';
     });
 
     document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
@@ -433,9 +647,9 @@ function filterScripts(category) {
 function copyScriptText(btn) {
     const textContainer = btn.closest('.card')?.querySelector('.script-text');
     const textToCopy = textContainer ? textContainer.innerText.trim() : (btn.previousElementSibling?.innerText || '');
-    navigator.clipboard.writeText(textToCopy).catch(() => {});
+    navigator.clipboard.writeText(textToCopy).then(() => toast('📋 Script copiado')).catch(() => {});
     const originalText = btn.innerHTML;
-    btn.innerHTML = '<i class="fa-solid fa-check"></i> Â¡Copiado!';
+    btn.innerHTML = '<i class="fa-solid fa-check"></i> ¡Copiado!';
     btn.style.background = 'var(--secondary)';
     btn.style.color = '#000';
     setTimeout(() => { btn.innerHTML = originalText; btn.style.background = ''; btn.style.color = ''; }, 2000);
@@ -449,7 +663,7 @@ async function loadChat() {
     const container = document.getElementById('chat-messages-container');
     if (!container) return;
     if (!getSessionNick()) {
-        container.innerHTML = '<div style="text-align:center;color:var(--text-muted);font-size:12px;padding:20px;">Inicia sesión para ver el chat del clan.</div>';
+        container.innerHTML = emptyState('💬', 'El chat es solo para el clan', 'Ingresá con tu cuenta para leer y escribir en #general.', true);
         return;
     }
     try {
@@ -463,7 +677,7 @@ async function loadChat() {
         _lastChatCount = msgs.length;
         container.innerHTML = '';
         if (msgs.length === 0) {
-            container.innerHTML = '<div style="text-align:center;color:var(--text-muted);font-size:12px;padding:20px;">Sin mensajes todavía. ¡Escribe el primero!</div>';
+            container.innerHTML = emptyState('👋', 'Sin mensajes todavía', '¡Escribí el primero y arrancá la conversación!');
             return;
         }
         msgs.forEach(d => {
@@ -500,23 +714,19 @@ function jsAttr(name) {
 function appendChatMessage(nick, text, timeStr, skipSave) {
     const container = document.getElementById('chat-messages-container');
     if (!container) return;
-
-    const hashColors = ['var(--primary)', 'var(--secondary)', 'var(--danger)', 'var(--gold)', 'var(--purple)', '#ffb6c1', '#90ee90'];
-    const color = hashColors[Math.abs(nick.split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % hashColors.length];
-
+    const hashColors = ['var(--primary)', 'var(--secondary)', 'var(--danger)', 'var(--gold)', 'var(--purple)', '#ff9ecf', '#7dffb2'];
+    const color = hashColors[nickHash(nick) % hashColors.length];
     const msgDiv = document.createElement('div');
-    msgDiv.style.cssText = 'display:flex;gap:12px;';
+    msgDiv.className = 'chat-msg';
     msgDiv.innerHTML = `
-        <div style="width:36px;height:36px;border-radius:50%;background:${color};display:flex;align-items:center;justify-content:center;color:#000;font-weight:bold;font-size:14px;flex-shrink:0;">${esc(nick.charAt(0).toUpperCase())}</div>
+        ${avatarHtml(nick)}
         <div style="min-width:0;">
-            <div style="font-size:12px;font-weight:700;color:${color};">${esc(nick)} <span style="font-size:10px;color:var(--text-muted);margin-left:6px;">${esc(timeStr)}</span></div>
-            <div style="background:rgba(0,212,255,0.08);border:1px solid rgba(0,212,255,0.18);padding:8px 12px;border-radius:0 12px 12px 12px;font-size:13px;margin-top:4px;color:#fff;word-break:break-word;">${esc(text)}</div>
-        </div>
-    `;
+            <div style="font-size:12.5px;font-weight:700;color:${color};">${esc(nick)} <span style="font-size:10.5px;color:var(--text-muted);margin-left:6px;font-weight:500;">${esc(timeStr)}</span></div>
+            <div class="chat-bubble">${esc(text)}</div>
+        </div>`;
     container.appendChild(msgDiv);
     container.scrollTop = container.scrollHeight;
 }
-
 async function sendChatMessage() {
     const input = document.getElementById('chat-input');
     const nick = getSessionNick();
@@ -536,41 +746,47 @@ async function sendChatMessage() {
 }
 
 // ===== SUGERENCIAS =====
-function upvoteSugerencia(btn) {
-    const span = btn.querySelector('span');
-    if (span) {
-        const count = (parseInt(span.innerText) || 0) + 1;
-        span.innerText = count;
-        btn.style.background = 'var(--secondary)';
-        btn.style.color = '#000';
-    }
+const SUG_KEY = 'pap_sugerencias';
+function getSugerencias() {
+    try { const s = JSON.parse(localStorage.getItem(SUG_KEY) || '[]'); return Array.isArray(s) ? s : []; } catch (e) { return []; }
 }
-
+function saveSugerencias(list) { localStorage.setItem(SUG_KEY, JSON.stringify(list.slice(0, 100))); }
+function renderSugerencias() {
+    const wall = document.getElementById('sugerencias-wall-container');
+    if (!wall) return;
+    const list = getSugerencias();
+    if (list.length === 0) {
+        wall.innerHTML = emptyState('💡', 'Todavía no hay sugerencias', 'Sé el primero en proponer algo para la web o el clan.');
+        return;
+    }
+    wall.innerHTML = list.map((s, i) => `
+        <div class="card sug-card">
+            <div class="sug-top"><span class="chip">EN REVISIÓN</span><span style="font-size:11.5px;color:var(--text-muted);">por ${esc(s.by || 'Anónimo')} · ${esc(new Date(s.ts).toLocaleDateString('es'))}</span></div>
+            <p class="sug-text">"${esc(s.text)}"</p>
+            <button class="filter-btn vote-btn ${s.voted ? 'voted' : ''}" onclick="upvoteSugerencia(${i})"><i class="fa-solid fa-thumbs-up"></i> <span>${s.votes || 0}</span></button>
+        </div>`).join('');
+}
+function upvoteSugerencia(i) {
+    const list = getSugerencias();
+    const s = list[i];
+    if (!s) return;
+    s.voted = !s.voted;
+    s.votes = Math.max(0, (s.votes || 0) + (s.voted ? 1 : -1));
+    saveSugerencias(list);
+    renderSugerencias();
+}
 function submitSugerencia() {
     const input = document.getElementById('sug-input-text');
-    const wall = document.getElementById('sugerencias-wall-container');
-    const userName = document.getElementById('nav-user-name')?.innerText?.replace(/<[^>]+>/g, '').trim() || 'AnÃ³nimo';
-
-    if (!input || !wall) return;
+    if (!input) return;
     const text = input.value.trim();
-    if (text.length < 5) { input.focus(); return; }
-
-    const card = document.createElement('div');
-    card.className = 'card';
-    card.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-            <span style="font-size:11px;background:rgba(0,212,255,0.1);color:var(--primary);padding:2px 8px;border-radius:10px;font-weight:bold;">EN REVISIÃ“N</span>
-            <span style="font-size:11px;color:var(--text-muted);">por ${esc(userName)}</span>
-        </div>
-        <p style="font-size:13px;color:#fff;font-weight:600;">"${esc(text)}"</p>
-        <div style="display:flex;align-items:center;gap:15px;margin-top:15px;">
-            <button class="filter-btn" onclick="upvoteSugerencia(this)"><i class="fa-solid fa-thumbs-up"></i> <span>1</span></button>
-        </div>
-    `;
-    wall.prepend(card);
+    if (text.length < 5) { input.focus(); toast('✍️ Escribí al menos 5 letras'); return; }
+    const list = getSugerencias();
+    list.unshift({ text: text.slice(0, 300), by: getSessionNick() || 'Anónimo', ts: Date.now(), votes: 1, voted: true });
+    saveSugerencias(list);
     input.value = '';
+    renderSugerencias();
+    toast('💡 Sugerencia publicada');
 }
-
 // ===== ADMIN PANEL (gate real: admin:true en la base) =====
 function initAdmin() {
     renderAdminStats();
@@ -654,6 +870,7 @@ async function syncUsersFromFB() {
             });
             clanMembers = members;
             renderAllContent();
+            refreshRobloxPresence();
             return members;
         } catch (e) { console.warn('[syncUsersFromFB] Error:', e); return []; }
     })();
@@ -667,12 +884,12 @@ function adminTab(btn, tabId) {
     if (tab) tab.classList.add('active');
     if (btn) btn.classList.add('active');
 if (tabId === 'usuarios') renderAdminUsers();
-    if (tabId === 'miembros') buildAdminEditor('admin-miembros-editor', 'miembros', 'DescripciÃ³n');
+    if (tabId === 'miembros') buildAdminEditor('admin-miembros-editor', 'miembros', 'Descripción');
     if (tabId === 'nicks') buildAdminEditor('admin-nicks-editor', 'nicks', 'Nick de Roblox');
-    if (tabId === 'cumples') buildAdminEditor('admin-cumples-editor', 'cumples', 'Fecha de cumpleaÃ±os');
+    if (tabId === 'cumples') buildAdminEditor('admin-cumples-editor', 'cumples', 'Fecha de cumpleaños');
     if (tabId === 'comida') buildAdminEditor('admin-comida-editor', 'comida', 'Comida favorita');
     if (tabId === 'personajes') buildAdminEditor('admin-personajes-editor', 'personajes', 'Personajes');
-    if (tabId === 'ranking') buildAdminEditor('admin-ranking-editor', 'ranking', 'TÃ­tulo del puesto');
+    if (tabId === 'ranking') buildAdminEditor('admin-ranking-editor', 'ranking', 'Título del puesto');
     if (tabId === 'bot') renderBotEditor();
     if (tabId === 'excusas') renderExcusasEditor();
     if (tabId === 'tema') renderTemaPicker();
@@ -726,7 +943,7 @@ function saveAnnouncement() {
     localStorage.setItem('pap_announcement', input.value.trim());
     applyGlobalAnnouncement();
     const ok = document.getElementById('admin-ann-ok');
-    if (ok) { ok.innerText = 'âœ“ Anuncio guardado'; setTimeout(() => ok.innerText = '', 2500); }
+    if (ok) { ok.innerText = '✓ Anuncio guardado'; setTimeout(() => ok.innerText = '', 2500); }
 }
 
 function clearAnnouncement() {
@@ -770,14 +987,14 @@ function resetAdminPass() {
     if (ok) { ok.innerText = 'El panel se controla con tu rol admin en la base de datos, no con contraseña local.'; setTimeout(() => ok.innerText = '', 3500); }
 }
 
-// ===== TERMINAL EMULADO CON MÃS COMANDOS =====
+// ===== TERMINAL EMULADO CON MÁS COMANDOS =====
 const terminalCommands = [
-    { cmd: 'help', out: 'Comandos: help Â· clan Â· members Â· scripts Â· ranking Â· linux Â· clear' },
+    { cmd: 'help', out: 'Comandos: help · clan · members · scripts · ranking · linux · clear' },
     { cmd: 'clan', out: 'LOS PAPUS CLAN - Fundado oficialmente por Gabriel y mantenido por Emilio.' },
     { cmd: 'members', out: '1. Emilio (Dev) / 2. Gabriel (Founder) / 3. Jero (PVP Lead) / 4. Sami (Peace) / 5. Isabella (Admin)' },
     { cmd: 'scripts', out: 'Foxname Hub (99 Nights), QuantumOnyx (Blox Fruits), Speed Hub X, Z3US Hub (Rivals), Arc.' },
     { cmd: 'ranking', out: 'Top Toxicidad: 1. Jero (Max) / 2. Gabriel (Combos) / 3. Emilio (Dev)' },
-    { cmd: 'linux', out: 'Ubuntu Server 24.04 LTS â€” Node.js & PowerShell HTTP servers activos.' },
+    { cmd: 'linux', out: 'Ubuntu Server 24.04 LTS — Node.js & PowerShell HTTP servers activos.' },
     { cmd: 'clear', out: '' }
 ];
 function runTerminalCommand() {
@@ -787,26 +1004,27 @@ function runTerminalCommand() {
     const cmd = input.value.trim().toLowerCase();
     
     if (cmd === 'clear') {
-        out.innerText = 'papu@server:~$ ';
+        out.innerText = 'papu@lospapus:~$ ';
         input.value = '';
         return;
     }
 
     const match = terminalCommands.find(c => c.cmd === cmd);
     const reply = match ? match.out : (`comando "${cmd}" no encontrado. Escribe 'help' para ayuda.`);
-    out.innerText += `\npapu@server:~$ ${cmd}\n${reply}\n`;
+    out.innerText += `\npapu@lospapus:~$ ${cmd}\n${reply}\n`;
+    out.scrollTop = out.scrollHeight;
     input.value = '';
 }
 
 // ===== GENERADOR DE EXCUSAS =====
 const excusas = [
     'Se me fue el internet justo cuando iba a ganar.',
-    'Estaba comiendo y me tomÃ³ por sorpresa.',
-    'La compu se reiniciÃ³ por actualizaciÃ³n de Windows.',
-    'El teclado no me registrÃ³ la tecla de salto.',
-    'Se cayÃ³ el servidor de Roblox, no fui yo.',
+    'Estaba comiendo y me tomó por sorpresa.',
+    'La compu se reinició por actualización de Windows.',
+    'El teclado no me registró la tecla de salto.',
+    'Se cayó el servidor de Roblox, no fui yo.',
     'Me dio un pico de lag brutal de 900ms.',
-    'Estaba farmeando y me cayÃ³ un combo inesperado.'
+    'Estaba farmeando y me cayó un combo inesperado.'
 ];
 function getExcusas() {
     try {
@@ -821,7 +1039,7 @@ function removeExcusa(i) {
     localStorage.setItem('pap_excusas', JSON.stringify(list));
     renderExcusasEditor();
     const ok = document.getElementById('admin-excusas-ok');
-    if (ok) { ok.innerText = 'âœ“ Excusa eliminada'; setTimeout(() => ok.innerText = '', 2000); }
+    if (ok) { ok.innerText = '✓ Excusa eliminada'; setTimeout(() => ok.innerText = '', 2000); }
 }
 function addExcusa() {
     const input = document.getElementById('admin-new-excusa');
@@ -832,15 +1050,20 @@ function addExcusa() {
     input.value = '';
     renderExcusasEditor();
     const ok = document.getElementById('admin-excusas-ok');
-    if (ok) { ok.innerText = 'âœ“ Excusa agregada'; setTimeout(() => ok.innerText = '', 2000); }
+    if (ok) { ok.innerText = '✓ Excusa agregada'; setTimeout(() => ok.innerText = '', 2000); }
 }
 function generarExcusa() {
     const el = document.getElementById('excusa-text');
     if (!el) return;
     const list = getExcusas();
     el.innerText = '"' + list[Math.floor(Math.random() * list.length)] + '"';
+    const emo = document.getElementById('excusa-emoji');
+    if (emo) {
+        const e = ['🙄', '😤', '🤡', '📶', '🐌', '💻', '🤷', '😭', '🔌'];
+        emo.textContent = e[Math.floor(Math.random() * e.length)];
+        emo.animate([{ transform: 'scale(.6) rotate(-20deg)' }, { transform: 'scale(1.15) rotate(8deg)' }, { transform: 'none' }], { duration: 450, easing: 'ease-out' });
+    }
 }
-
 // ===== RANKING DE TOXICIDAD (VOTOS REALES EN POLLS DEL BACKEND) =====
 const rankIconos = {};
 const TOXIC_POLL_QUESTION = 'Quien es el mas toxico del clan?';
@@ -884,11 +1107,14 @@ function hasVotedPoll(poll) {
 async function renderRanking() {
     const grid = document.getElementById('ranking-grid');
     if (!grid) return;
-    grid.innerHTML = '<div class="card" style="grid-column:1/-1;text-align:center;padding:30px;"><i class="fa-solid fa-spinner fa-spin" style="color:var(--primary);"></i> Cargando votos...</div>';
+    if (!getSessionNick()) { grid.innerHTML = emptyState('☢️', 'Ingresá para votar', 'El ranking de toxicidad es solo para integrantes del clan.', true); return; }
+    grid.innerHTML = '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
     const poll = await getToxicPoll();
     if (!poll) {
         const logged = getSessionNick();
-        grid.innerHTML = '<div class="card" style="grid-column:1/-1;text-align:center;padding:30px;"><p style="font-size:12px;color:var(--danger);">' + (logged ? 'La encuesta de toxicidad aún no existe. El admin debe abrir esta página para crearla.' : 'Iniciá sesión para ver la encuesta de toxicidad.') + '</p></div>';
+        grid.innerHTML = logged
+            ? emptyState('🗳️', 'La encuesta todavía no existe', 'Cuando un admin abra esta página se crea sola y ya se puede votar.')
+            : emptyState('☢️', 'Ingresá para votar', 'El ranking de toxicidad es solo para integrantes del clan.', true);
         return;
     }
     const voted = hasVotedPoll(poll);
@@ -907,19 +1133,20 @@ async function renderRanking() {
     data.forEach((p, i) => {
         const card = document.createElement('div');
         card.className = 'card';
-        card.style.cssText = 'text-align:center;position:relative;overflow:hidden;';
+        card.classList.add('rank-card');
         const m = memberByNick(p.name);
         const titulo = (m && (m.data.titulo || m.data.rankingTitle || m.data.ranking_title)) || 'Miembro';
+        const medal = p.v > 0 ? (['🥇', '🥈', '🥉'][i] || '') : '';
         card.innerHTML = `
-            <div style="font-size:30px;margin-bottom:8px;color:${i === 0 && p.v > 0 ? 'var(--danger)' : 'var(--gold)'};">${rankIconos[p.name] || '<i class="fa-solid fa-gamepad"></i>'}</div>
+            ${memberBanner(p.name)}
+            ${medal ? `<div class="rank-medal">${medal}</div>` : ''}
+            <div style="display:flex;justify-content:center;margin:4px 0 10px;">${avatarHtml(p.name, 'md')}</div>
             <div class="text" style="font-size:15px;">${esc(p.name)}</div>
-            <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">${esc(titulo)}</div>
-            <div style="font-size:30px;font-weight:900;font-family:'Orbitron',sans-serif;color:var(--gold);margin:6px 0;">${p.v}</div>
-            <div style="font-size:11px;color:var(--text-muted);margin-bottom:12px;">${i === 0 && p.v > 0 ? '<i class="fa-solid fa-skull"></i> MÁS TÓXICO' : 'votos de toxicidad'}</div>
-            <div style="height:6px;background:rgba(255,255,255,0.06);border-radius:6px;overflow:hidden;margin-bottom:14px;">
-                <div style="height:100%;width:${maxV > 0 ? (p.v / maxV * 100) : 0}%;background:linear-gradient(90deg,var(--danger),var(--secondary));border-radius:6px;"></div>
-            </div>
-            <button class="btn-submit" style="width:100%;padding:10px;cursor:${voted ? 'not-allowed;opacity:0.5' : 'pointer'};" onclick="votarToxico('${jsAttr(p.name)}')" ${voted ? 'disabled' : ''}>
+            <span class="chip gold">${esc(titulo)}</span>
+            <div class="rank-votes">${p.v}</div>
+            <div style="font-size:11.5px;color:var(--text-muted);">${i === 0 && p.v > 0 ? '💀 EL MÁS TÓXICO' : 'votos de toxicidad'}</div>
+            <div class="bar"><div style="width:${maxV > 0 ? (p.v / maxV * 100) : 0}%;"></div></div>
+            <button class="btn-submit" onclick="votarToxico('${jsAttr(p.name)}')" ${voted ? 'disabled' : ''}>
                 ${voted ? '<i class="fa-solid fa-check"></i> Ya votaste' : '<i class="fa-solid fa-skull-crossbones"></i> Votar tóxico'}
             </button>
         `;
@@ -950,7 +1177,7 @@ function resetVotos() {
     alert('Los votos viven en la base de datos compartida. Si querés empezar de cero, pedile al backend que elimine la encuesta del clan (o resetee sus votos).');
 }
 
-// ===== BITÃCORA DE MUERTES (CAMPO deaths EN USERS — SOLO ADMIN EDITA) =====
+// ===== BITÁCORA DE MUERTES (CAMPO deaths EN USERS — SOLO ADMIN EDITA) =====
 function deathPapus() {
     const members = getMembersWithInfo();
     return members.length > 0 ? members.map(m => m.nick) : [];
@@ -973,7 +1200,7 @@ function renderMuertes() {
     const admin = isCurrentUserAdmin();
     const names = deathPapus();
     if (names.length === 0) {
-        grid.innerHTML = '<div class="card" style="grid-column:1/-1;text-align:center;padding:30px;"><p style="font-size:12px;color:var(--text-muted);">Sin integrantes con perfil todavía.</p></div>';
+        grid.innerHTML = memberEmptyState('☠️', 'bajas registradas');
         return;
     }
     const sorted = [...names].sort((a, b) => {
@@ -989,9 +1216,9 @@ function renderMuertes() {
         card.className = 'card';
         card.style.cssText = 'text-align:center;';
         card.innerHTML = `
-            <div style="font-size:26px;margin-bottom:8px;color:var(--danger);"><i class="fa-solid fa-skull"></i></div>
+            <div style="display:flex;justify-content:center;margin-bottom:10px;">${avatarHtml(name, 'md')}</div>
             <div class="text" style="font-size:15px;">${esc(name)}</div>
-            <div style="font-size:34px;font-weight:900;font-family:'Orbitron',sans-serif;color:var(--danger);margin:6px 0;">${deaths}</div>
+            <div style="font-size:34px;font-weight:900;font-family:'Orbitron',sans-serif;color:var(--danger);margin:6px 0;">☠️ ${deaths}</div>
             <div style="font-size:11px;color:var(--text-muted);margin-bottom:12px;">muertes</div>
             ${admin ? `
             <div style="display:flex;gap:8px;">
@@ -1053,6 +1280,28 @@ function memberByNick(nick) {
 let _robloxPresence = {};      // lowercase nick -> { id, online, place, lastLocation }
 let _robloxLoading = false;
 let _robloxFetched = false;
+const _robloxThumbs = {};       // userId -> headshot url
+let _robloxThumbCache = {};     // lowercase nick -> headshot url (cache local)
+try { _robloxThumbCache = JSON.parse(localStorage.getItem('pap_rbx_thumbs') || '{}') || {}; } catch (e) {}
+
+// Las APIs de Roblox no mandan CORS al navegador: probamos la oficial y, si falla, el mirror público roproxy.
+async function robloxApi(sub, path, body) {
+    const opts = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {};
+    for (const host of [`https://${sub}.roblox.com`, `https://${sub}.roproxy.com`]) {
+        try {
+            const r = await fetch(host + path, opts);
+            if (r.ok) return await r.json();
+        } catch (e) { /* CORS o red: probar el siguiente */ }
+    }
+    return {};
+}
+
+function robloxHeadshot(user) {
+    const k = (user || '').toLowerCase();
+    const info = _robloxPresence[k];
+    if (info && info.id && _robloxThumbs[info.id]) return _robloxThumbs[info.id];
+    return _robloxThumbCache[k] || null;
+}
 
 function splitRobloxNicks(member) {
     const raw = (member && (member.data.nickRoblox || member.data.nick_roblox)) || '';
@@ -1073,10 +1322,7 @@ async function refreshRobloxPresence() {
     _robloxLoading = true;
     try {
         const usernames = Object.keys(wanted);
-        const idRes = await fetch('https://users.roblox.com/v1/usernames/users', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ usernames: usernames.slice(0, 100), excludeBannedUsers: false })
-        }).then(r => r.json()).catch(() => ({}));
+        const idRes = await robloxApi('users', '/v1/usernames/users', { usernames: usernames.slice(0, 100), excludeBannedUsers: false });
         const idList = idRes.data || [];
         idList.forEach(u => {
             const k = (u.name || '').toLowerCase();
@@ -1085,10 +1331,11 @@ async function refreshRobloxPresence() {
         const ids = Object.keys(wanted).map(k => wanted[k].id).filter(Boolean).slice(0, 100);
         let presenceMap = {};
         if (ids.length > 0) {
-            const pRes = await fetch('https://presence.roblox.com/v1/presence/users', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ userIds: ids })
-            }).then(r => r.json()).catch(() => ({}));
+            const [pRes, thRes] = await Promise.all([
+                robloxApi('presence', '/v1/presence/users', { userIds: ids }),
+                robloxApi('thumbnails', '/v1/users/avatar-headshot?userIds=' + ids.join(',') + '&size=150x150&format=Png&isCircular=false')
+            ]);
+            (thRes.data || []).forEach(th => { if (th.imageUrl) _robloxThumbs[th.targetId] = th.imageUrl; });
             (pRes.userPresences || []).forEach(p => {
                 presenceMap[p.userId] = {
                     type: p.userPresenceType || 0,
@@ -1104,7 +1351,8 @@ async function refreshRobloxPresence() {
         });
         _robloxPresence = next;
         _robloxFetched = true;
-        renderNicks();
+        try { localStorage.setItem('pap_rbx_thumbs', JSON.stringify(Object.fromEntries(Object.entries(next).filter(([, v]) => v.id && _robloxThumbs[v.id]).map(([k, v]) => [k, _robloxThumbs[v.id]])))); } catch (e) {}
+        renderNicks(); renderNosotros(); renderCumples(); renderComida(); renderPersonajes(); renderMuertes(); updateSessionChrome();
     } catch (e) {
         _robloxFetched = false;
     } finally {
@@ -1114,12 +1362,11 @@ async function refreshRobloxPresence() {
 
 function robloxBadge(nick) {
     const info = _robloxPresence[(nick || '').toLowerCase()];
-    if (!_robloxFetched) return '<span style="font-size:9px;color:#556677;font-family:monospace;">…</span>';
-    if (!info || !info.online) return '<span style="font-size:9px;color:#ff4466;font-family:monospace;">● off</span>';
-    const game = info.place ? ' ' + info.place : '';
-    return '<span style="font-size:9px;color:#00ff9d;font-family:monospace;">● on' + esc(game) + '</span>';
+    if (!_robloxFetched) return '<span class="presence unk">…</span>';
+    if (!info || !info.online) return '<span class="presence off">off</span>';
+    const game = info.place ? ' · ' + info.place : '';
+    return '<span class="presence on">en línea' + esc(game) + '</span>';
 }
-
 function contentIcon(name) {
     const icons = ['fa-crown', 'fa-skull', 'fa-keyboard', 'fa-heart', 'fa-shield-halved', 'fa-bolt'];
     const colors = ['var(--gold)', 'var(--danger)', 'var(--primary)', 'var(--secondary)', 'var(--purple)', '#ffd700'];
@@ -1132,86 +1379,88 @@ function renderNosotros() {
     const grid = document.getElementById('nosotros-grid');
     if (!grid) return;
     const members = getMembersWithInfo();
-    grid.innerHTML = '';
-    if (members.length === 0) {
-        grid.innerHTML = '<div class="card" style="grid-column:1/-1; text-align:center; padding:30px;"><p style="font-size:13px; color:var(--text-muted);">Aún no hay integrantes con perfil completo. <b style="color:var(--primary);">Ingresá y completá tu perfil</b> para aparecer acá.</p></div>';
-        return;
-    }
-    members.forEach(m => {
-        const ic = contentIcon(m.nick);
-        grid.innerHTML += `<div class="card"><i class="fa-solid ${ic.i}" style="color:${ic.c};"></i><div class="text">${esc(m.nick)}</div><p>${esc(m.data.desc || 'Sin descripción todavía — editala desde "Mi Perfil".')}</p></div>`;
-    });
+    if (members.length === 0) { grid.innerHTML = memberEmptyState('👥', 'integrantes con perfil'); return; }
+    grid.innerHTML = members.map(m => {
+        const titulo = m.data.titulo || m.data.rankingTitle || m.data.ranking_title || '';
+        const admin = (m.data.is_admin === true || m.data.isAdmin === true || m.data.admin === true || m.data.rank === 'admin' || m.data.rank === 'owner');
+        return `<div class="card member-card">${memberBanner(m.nick)}
+            ${avatarHtml(m.nick, 'lg')}
+            <div class="text">${esc(m.nick)} ${admin ? '<span title="Admin">👑</span>' : ''}</div>
+            <div class="m-title">${titulo ? `<span class="chip gold">${esc(titulo)}</span>` : '<span class="chip">Papu</span>'}</div>
+            <p>${esc(m.data.desc || 'Sin descripción todavía — editala desde "Mi Perfil".')}</p></div>`;
+    }).join('');
 }
-
 function renderNicks() {
     const grid = document.getElementById('nicks-grid');
     if (!grid) return;
     const members = getMembersWithInfo();
-    grid.innerHTML = '';
-    if (members.length === 0) {
-        grid.innerHTML = '<div class="card" style="grid-column:1/-1; text-align:center; padding:30px;"><p style="font-size:13px; color:var(--text-muted);">Sin nicks todavía.</p></div>';
-        return;
-    }
-    members.forEach(m => {
-        const ic = contentIcon(m.nick);
+    if (members.length === 0) { grid.innerHTML = memberEmptyState('🎮', 'nicks de Roblox'); return; }
+    grid.innerHTML = members.map(m => {
         const accounts = splitRobloxNicks(m);
         const robloxHtml = accounts.length > 0
-            ? accounts.map(a => `<div style="font-family:'Courier New',monospace;font-size:11px;color:var(--primary);background:rgba(0,212,255,0.08);padding:3px 10px;border-radius:4px;margin-bottom:3px;display:flex;align-items:center;justify-content:space-between;gap:8px;">${esc(a)}${robloxBadge(a)}</div>`).join('')
-            : `<div style="font-family:'Courier New',monospace;font-size:11px;color:#ff6688;background:rgba(255,68,102,0.08);padding:4px 10px;border-radius:4px;">Pendiente...</div>`;
-        grid.innerHTML += `
-            <div class="card" style="text-align:center;">
-                <div style="font-size:28px;margin-bottom:8px;color:${ic.c};"><i class="fa-solid ${ic.i}"></i></div>
-                <div style="font-family:'Orbitron',sans-serif;font-size:13px;color:#fff;font-weight:700;margin-bottom:4px;">${esc(m.nick)}</div>
-                ${robloxHtml}
-            </div>`;
-    });
+            ? accounts.map(a => {
+                const info = _robloxPresence[a.toLowerCase()];
+                const href = info && info.id ? `https://www.roblox.com/users/${info.id}/profile` : `https://www.roblox.com/search/users?keyword=${encodeURIComponent(a)}`;
+                return `<a class="rbx-row" href="${href}" target="_blank" rel="noopener"><span style="display:flex;align-items:center;gap:8px;min-width:0;">${avatarHtml(a, 'xs', a)}<span style="overflow:hidden;text-overflow:ellipsis;">${esc(a)}</span></span>${robloxBadge(a)}</a>`;
+            }).join('')
+            : `<div class="rbx-row" style="color:#ff8aa0;">Sin nick de Roblox todavía</div>`;
+        return `<div class="card member-card">${memberBanner(m.nick)}${avatarHtml(m.nick, 'md')}<div class="text">${esc(m.nick)}</div>${robloxHtml}</div>`;
+    }).join('');
 }
-
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+function parseCumple(txt) {
+    const s = String(txt || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    let d = null, mo = null;
+    let m = s.match(/(\d{1,2})\s*(?:de\s+)?([a-z]+)/);
+    if (m) { const idx = MESES.findIndex(x => x.startsWith(m[2].slice(0, 3))); if (idx >= 0) { d = +m[1]; mo = idx; } }
+    if (mo === null) { m = s.match(/(\d{1,2})[\/\-.](\d{1,2})/); if (m) { d = +m[1]; mo = +m[2] - 1; } }
+    if (mo === null || d < 1 || d > 31 || mo < 0 || mo > 11) return null;
+    const now = new Date(); now.setHours(0, 0, 0, 0);
+    let next = new Date(now.getFullYear(), mo, d);
+    if (next < now) next = new Date(now.getFullYear() + 1, mo, d);
+    return { d, mo, days: Math.round((next - now) / 86400000) };
+}
 function renderCumples() {
     const grid = document.getElementById('cumples-grid');
     if (!grid) return;
     const members = getMembersWithInfo();
-    grid.innerHTML = '';
-    if (members.length === 0) {
-        grid.innerHTML = '<div class="card" style="grid-column:1/-1; text-align:center; padding:30px;"><p style="font-size:13px; color:var(--text-muted);">Sin cumpleaños todavía.</p></div>';
-        return;
-    }
-    members.forEach(m => {
-        const ic = contentIcon(m.nick);
-        grid.innerHTML += `<div class="card" style="text-align:center;"><div style="font-size:26px;color:${ic.c};"><i class="fa-solid ${ic.i}"></i></div><div class="text">${esc(m.nick)}</div><p>${esc(m.data.cumple || m.data.birthday || 'Pendiente...')}</p></div>`;
-    });
+    if (members.length === 0) { grid.innerHTML = memberEmptyState('🎂', 'cumpleaños'); return; }
+    const rows = members.map(m => ({ m, raw: m.data.cumple || m.data.birthday || '', p: parseCumple(m.data.cumple || m.data.birthday) }))
+        .sort((a, b) => (a.p ? a.p.days : 999) - (b.p ? b.p.days : 999));
+    grid.innerHTML = rows.map(({ m, raw, p }) => {
+        const today = p && p.days === 0;
+        const when = !p ? (raw ? '' : 'Pendiente...') : today ? '🎉 ¡Es HOY! Felicitalo en el chat' : p.days === 1 ? 'Mañana 🎈' : `Faltan ${p.days} días`;
+        return `<div class="card info-card ${today ? 'bday-today' : ''}">${avatarHtml(m.nick, 'md')}<div style="min-width:0;"><div class="text">${esc(m.nick)}</div>
+            <div class="val">🎂 ${esc(p ? p.d + ' de ' + MESES[p.mo] : (raw || 'Sin fecha'))}</div><div class="sub">${esc(when)}</div></div></div>`;
+    }).join('');
 }
-
+const FOOD_EMOJI = [
+    [/pizza/, '🍕'], [/hamburgues|burger/, '🍔'], [/sushi|ramen|japon/, '🍣'], [/taco|burrito|mexican/, '🌮'], [/pasta|espagueti|spaghetti|lasa|bolo/, '🍝'],
+    [/pollo|alitas|wings|nugget/, '🍗'], [/arepa|empanada/, '🫓'], [/helado|ice/, '🍦'], [/papas|fritas|salchipapa/, '🍟'], [/carne|asado|bistec|parrill|steak/, '🥩'],
+    [/hot ?dog|perro/, '🌭'], [/ensalada/, '🥗'], [/sopa|caldo|ajiaco|sancocho/, '🍲'], [/chocolate|torta|pastel|postre/, '🍰'], [/arroz|paella/, '🍚'], [/pan|sandwich|sanduche/, '🥪'], [/fruta|mango|fresa/, '🍓'], [/pescado|marisco|ceviche|camaron/, '🦐']
+];
+function foodEmoji(txt) { const s = String(txt || '').toLowerCase(); const f = FOOD_EMOJI.find(([r]) => r.test(s)); return f ? f[1] : '🍽️'; }
 function renderComida() {
     const grid = document.getElementById('comida-grid');
     if (!grid) return;
     const members = getMembersWithInfo();
-    grid.innerHTML = '';
-    if (members.length === 0) {
-        grid.innerHTML = '<div class="card" style="grid-column:1/-1; text-align:center; padding:30px;"><p style="font-size:13px; color:var(--text-muted);">Sin comidas todavía.</p></div>';
-        return;
-    }
-    members.forEach(m => {
-        const ic = contentIcon(m.nick);
-        grid.innerHTML += `<div class="card" style="text-align:center;"><div style="font-size:26px;color:${ic.c};"><i class="fa-solid ${ic.i}"></i></div><div class="text">${esc(m.nick)}</div><p>${esc(m.data.comida || 'Pendiente...')}</p></div>`;
-    });
+    if (members.length === 0) { grid.innerHTML = memberEmptyState('🍕', 'comidas favoritas'); return; }
+    grid.innerHTML = members.map(m => `<div class="card member-card"><div class="big-emoji">${foodEmoji(m.data.comida)}</div>
+        <div class="text">${esc(m.data.comida || 'Pendiente...')}</div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px;">${avatarHtml(m.nick, 'xs')}<span style="font-size:12.5px;color:var(--text-muted);">${esc(m.nick)}</span></div></div>`).join('');
 }
-
 function renderPersonajes() {
     const grid = document.getElementById('personajes-grid');
     if (!grid) return;
     const members = getMembersWithInfo();
-    grid.innerHTML = '';
-    if (members.length === 0) {
-        grid.innerHTML = '<div class="card" style="grid-column:1/-1; text-align:center; padding:30px;"><p style="font-size:13px; color:var(--text-muted);">Sin personajes todavía.</p></div>';
-        return;
-    }
-    members.forEach(m => {
-        const ic = contentIcon(m.nick);
-        grid.innerHTML += `<div class="card" style="text-align:center;"><div style="font-size:26px;color:${ic.c};"><i class="fa-solid ${ic.i}"></i></div><div class="text">${esc(m.nick)}</div><p>${esc(m.data.personajes || 'Pendiente...')}</p></div>`;
-    });
+    if (members.length === 0) { grid.innerHTML = memberEmptyState('🎭', 'personajes favoritos'); return; }
+    const chipCls = ['', 'purple', 'green', 'gold', 'red'];
+    grid.innerHTML = members.map(m => {
+        const list = String(m.data.personajes || '').split(/[,;\/]+| y /).map(s => s.trim()).filter(Boolean);
+        const chips = list.length ? list.map((c, i) => `<span class="chip ${chipCls[i % chipCls.length]}">⭐ ${esc(c)}</span>`).join('') : '<span class="chip">Pendiente...</span>';
+        return `<div class="card info-card" style="align-items:flex-start;">${avatarHtml(m.nick, 'md')}<div style="min-width:0;"><div class="text">${esc(m.nick)}</div><div class="char-chips">${chips}</div></div></div>`;
+    }).join('');
 }
-
 // ===== EDITORES DE CONTENIDO (ADMIN — escriben directo a la base) =====
 const fieldMap = {
     'miembros':  { dbField: 'desc',        placeholder: 'Descripción' },
@@ -1291,8 +1540,7 @@ function renderAllContent() {
     renderRanking();
     renderMuertes();
     if (typeof renderAdminStats === 'function') renderAdminStats();
-    if (typeof renderDistros === 'function') renderDistros(document.getElementById('linux-search')?.value || '');
-    if (typeof renderAnimes === 'function') renderAnimes(document.getElementById('anime-search')?.value || '');
+    updateSessionChrome();
 }
 
 // ===== EDITORES DE EXCUSAS =====
@@ -1332,7 +1580,7 @@ function renderExcusasEditor() {
 const themes = {
     cian:   { name: 'Cian (default)',  primary: '#00d4ff', secondary: '#00ffaa', danger: '#ff4466', bg: '#060e1a' },
     violeta: { name: 'Violeta gamer',   primary: '#8a2be2', secondary: '#d946ef', danger: '#ff4655', bg: '#0a0915' },
-    verde:  { name: 'Verde tÃ³xico',     primary: '#00ff88', secondary: '#00ffcc', danger: '#ff5544', bg: '#041a0e' },
+    verde:  { name: 'Verde tóxico',     primary: '#00ff88', secondary: '#00ffcc', danger: '#ff5544', bg: '#041a0e' },
     rojo:   { name: 'Rojo fuego',       primary: '#ff4444', secondary: '#ff8844', danger: '#ff2222', bg: '#1a0606' },
     dorado: { name: 'Dorado',           primary: '#ffd700', secondary: '#ffaa00', danger: '#ff6644', bg: '#1a1200' }
 };
@@ -1361,7 +1609,7 @@ function applyTheme(key) {
     root.style.setProperty('--danger', t.danger);
     root.style.setProperty('--bg', t.bg);
     root.style.setProperty('--dark-bg', t.bg);
-    logAdminAction('CambiÃ³ el tema a ' + t.name);
+    logAdminAction('Cambió el tema a ' + t.name);
 }
 
 function applySavedTheme() {
@@ -1379,9 +1627,9 @@ function toggleSound(type) {
     localStorage.setItem('pap_sounds', JSON.stringify(s));
     const btn = document.getElementById('sound-' + type + '-btn');
     if (btn) btn.innerText = (type.charAt(0).toUpperCase() + type.slice(1)) + ': ' + (s[type] ? 'OFF' : 'ON');
-    logAdminAction('CambiÃ³ sonido ' + type);
+    logAdminAction('Cambió sonido ' + type);
     const ok = document.getElementById('admin-sound-ok');
-    if (ok) { ok.innerText = 'âœ“ Sonido ' + type + (s[type] ? ' desactivado' : ' activado'); setTimeout(() => ok.innerText = '', 2000); }
+    if (ok) { ok.innerText = '✓ Sonido ' + type + (s[type] ? ' desactivado' : ' activado'); setTimeout(() => ok.innerText = '', 2000); }
 }
 
 // ===== MANTENIMIENTO =====
@@ -1390,18 +1638,18 @@ function setMaintenance() {
     if (!input?.value.trim()) return;
     localStorage.setItem('pap_maint', input.value.trim());
     applyMaintenance();
-    logAdminAction('ActivÃ³ mantenimiento');
+    logAdminAction('Activó mantenimiento');
     const ok = document.getElementById('admin-maint-ok');
-    if (ok) { ok.innerText = 'âœ“ Aviso activado'; setTimeout(() => ok.innerText = '', 2500); }
+    if (ok) { ok.innerText = '✓ Aviso activado'; setTimeout(() => ok.innerText = '', 2500); }
 }
 function clearMaintenance() {
     localStorage.removeItem('pap_maint');
     applyMaintenance();
     const input = document.getElementById('admin-maint-input');
     if (input) input.value = '';
-    logAdminAction('QuitÃ³ mantenimiento');
+    logAdminAction('Quitó mantenimiento');
     const ok = document.getElementById('admin-maint-ok');
-    if (ok) { ok.innerText = 'âœ“ Aviso quitado'; setTimeout(() => ok.innerText = '', 2500); }
+    if (ok) { ok.innerText = '✓ Aviso quitado'; setTimeout(() => ok.innerText = '', 2500); }
 }
 function applyMaintenance() {
     const msg = localStorage.getItem('pap_maint');
@@ -1434,7 +1682,7 @@ function renderLogs() {
     logs.forEach(log => {
         const row = document.createElement('div');
         row.style.cssText = 'font-size:11px;background:rgba(3,9,20,0.7);border:1px solid var(--dark-border);padding:8px 12px;border-radius:8px;';
-        row.innerHTML = `<span style="color:var(--primary);">${esc(log.t)}</span> <span style="color:#fff;">â€” ${esc(log.a)}</span>`;
+        row.innerHTML = `<span style="color:var(--primary);">${esc(log.t)}</span> <span style="color:#fff;">— ${esc(log.a)}</span>`;
         list.appendChild(row);
     });
 }
@@ -1450,9 +1698,9 @@ function exportBackup() {
     keys.forEach(k => { const v = localStorage.getItem(k); if (v) data[k] = v; });
     const textarea = document.getElementById('admin-backup-text');
     if (textarea) textarea.value = JSON.stringify(data);
-    logAdminAction('ExportÃ³ backup');
+    logAdminAction('Exportó backup');
     const ok = document.getElementById('admin-backup-ok');
-    if (ok) { ok.innerText = 'âœ“ Backup exportado (copia el texto)'; setTimeout(() => ok.innerText = '', 3000); }
+    if (ok) { ok.innerText = '✓ Backup exportado (copia el texto)'; setTimeout(() => ok.innerText = '', 3000); }
 }
 function importBackup() {
     const textarea = document.getElementById('admin-backup-text');
@@ -1466,12 +1714,12 @@ function importBackup() {
         applyGlobalAnnouncement();
         renderAdminStats();
         loadChat();
-        logAdminAction('ImportÃ³ backup');
+        logAdminAction('Importó backup');
         const ok = document.getElementById('admin-backup-ok');
-        if (ok) { ok.innerText = 'âœ“ Backup restaurado'; setTimeout(() => ok.innerText = '', 3000); }
+        if (ok) { ok.innerText = '✓ Backup restaurado'; setTimeout(() => ok.innerText = '', 3000); }
     } catch (e) {
         const ok = document.getElementById('admin-backup-ok');
-        if (ok) { ok.style.color = 'var(--danger)'; ok.innerText = 'âœ— JSON invÃ¡lido'; setTimeout(() => { ok.innerText = ''; ok.style.color = 'var(--secondary)'; }, 3000); }
+        if (ok) { ok.style.color = 'var(--danger)'; ok.innerText = '✗ JSON inválido'; setTimeout(() => { ok.innerText = ''; ok.style.color = 'var(--secondary)'; }, 3000); }
     }
 }
 
