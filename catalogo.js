@@ -1,4 +1,4 @@
-﻿// ===== CATÁLOGO DINÁMICO: DISTROS LINUX + ANIME (generado por datos) =====
+// ===== CATÁLOGO DINÁMICO: DISTROS LINUX + ANIME (generado por datos) =====
 
 window.DISTROS = [
     // ── Familia Arch ──
@@ -245,53 +245,125 @@ window.ANIMES = [
 ];
 
 // ===== RENDERIZADO =====
-function renderDistros(filter) {
-    const grid = document.getElementById('linux-grid');
-    if (!grid) return;
-    const q = (filter || '').toLowerCase();
-    const list = window.DISTROS.filter(d => !q || d.n.toLowerCase().includes(q) || d.f.toLowerCase().includes(q) || (d.b || '').toLowerCase().includes(q));
-    if (list.length === 0) {
-        grid.innerHTML = '<div class="card" style="grid-column:1/-1; text-align:center; padding:30px;"><p style="font-size:13px; color:var(--text-muted);">Sin distros con ese filtro, crack.</p></div>';
-        return;
-    }
-    grid.innerHTML = list.map(d => `
-        <div class="card" style="text-align:left;">
-            <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
-                <i class="fa-solid ${d.i}" style="color:${d.c}; font-size:20px;"></i>
-                <div class="text" style="font-size:13px;">${esc(d.n)}</div>
-            </div>
-            <span style="background:rgba(0,212,255,0.1); color:var(--primary); font-size:9px; padding:2px 8px; border-radius:10px; margin-right:4px; display:inline-block;">${esc(d.f)}</span>
-            <span style="background:rgba(0,255,170,0.1); color:var(--secondary); font-size:9px; padding:2px 8px; border-radius:10px; display:inline-block;">Base: ${esc(d.b)}</span>
-            <p style="font-size:11px; margin:8px 0 4px; color:var(--secondary);"><b>Ventajas</b></p>
-            ${d.p.map(p => `<p style="font-size:10px; color:#9fb4c7; margin:2px 0;">+ ${esc(p)}</p>`).join('')}
-            <p style="font-size:11px; margin:6px 0 4px; color:var(--danger);"><b>Desventajas</b></p>
-            ${d.cj.map(c => `<p style="font-size:10px; color:#9fb4c7; margin:2px 0;">− ${esc(c)}</p>`).join('')}
-            <div style="margin-top:8px; padding:8px; background:rgba(3,9,20,0.6); border-radius:6px; font-size:10px;">
-                <p style="color:var(--primary); margin:2px 0;">⚙ <b>Mínimos:</b> <span style="color:#9fb4c7;">${esc(d.mn)}</span></p>
-                <p style="color:var(--secondary); margin:2px 0;">🚀 <b>Recomendados:</b> <span style="color:#9fb4c7;">${esc(d.mr)}</span></p>
-            </div>
-            ${d.u ? `<p style="margin-top:8px;"><a href="${esc(d.u)}" target="_blank" style="color:var(--primary); font-weight:700; font-size:11px;">${esc(d.u.replace(/^https?:\/\/(www\.)?/,''))}</a></p>` : ''}
-        </div>`).join('');
-    const total = document.getElementById('linux-count');
-    if (total) total.innerText = list.length + ' / ' + window.DISTROS.length + ' distros';
+
+// ===== MEDIA LOCAL (portadas y logos guardados en el repo, sin hotlinking) =====
+// Portadas: AniList (coverImage) → img/anime/<slug>.webp (200×300). Logos: simple-icons, Wikidata (P154) o el ícono oficial del sitio.
+window.DISTRO_LOGOS = {"AV Linux": "av-linux.webp","AlmaLinux": "almalinux.svg","Alpine Linux": "alpine-linux.svg","Arch Linux": "arch-linux.svg","ArchBang": "archbang.webp","Armbian": "armbian.webp","Artix Linux": "artix-linux.svg","Asahi Linux": "asahi-linux.svg","BalenaOS": "balenaos.webp","BlackArch": "blackarch.webp","Bodhi Linux": "bodhi-linux.webp","CachyOS": "cachyos.svg","CentOS Stream": "centos-stream.svg","Chimera Linux": "chimera-linux.webp","Chrome OS Flex": "chrome-os-flex.svg","ClearOS": "clearos.webp","Debian": "debian.svg","Deepin": "deepin.svg","Devuan": "devuan.svg","Drauger OS": "drauger-os.webp","EndeavourOS": "endeavouros.svg","Endless OS": "endless-os.webp","Fedora": "fedora.svg","Fedora Games": "fedora-games.svg","Fedora Silverblue": "fedora-silverblue.svg","Feren OS": "feren-os.webp","GalliumOS": "galliumos.webp","Garuda Linux": "garuda-linux.svg","Gentoo": "gentoo.svg","Guix System": "guix-system.webp","IPFire": "ipfire.webp","KDE neon": "kde-neon.svg","Kali Linux": "kali-linux.svg","Knoppix": "knoppix.webp","Kodachi": "kodachi.webp","Kubuntu": "kubuntu.svg","LMDE": "lmde.svg","Linux Lite": "linux-lite.webp","Linux Mint": "linux-mint.svg","Lubuntu": "lubuntu.svg","MX Linux": "mx-linux.svg","Manjaro": "manjaro.svg","Maui Linux": "maui-linux.webp","Nitrux": "nitrux.svg","NixOS": "nixos.svg","Nobara": "nobara.webp","OpenWrt": "openwrt.svg","Oracle Linux": "oracle-linux.webp","PCLinuxOS": "pclinuxos.webp","Parrot OS": "parrot-os.svg","Pop!_OS": "pop-os.svg","Porteus": "porteus.webp","Proxmox VE": "proxmox-ve.svg","Puppy Linux": "puppy-linux.webp","PureOS": "pureos.webp","Q4OS": "q4os.webp","Qubes OS": "qubes-os.svg","RHEL": "rhel.svg","Raspberry Pi OS": "raspberry-pi-os.svg","RebornOS": "rebornos.webp","Rocky Linux": "rocky-linux.svg","Security Onion": "security-onion.webp","Slackware": "slackware.svg","Slax": "slax.webp","Solus": "solus.svg","SparkyLinux": "sparkylinux.webp","SteamOS": "steamos.svg","Tails": "tails.svg","Talos Linux": "talos-linux.webp","Tiny Core Linux": "tiny-core-linux.webp","Ubuntu": "ubuntu.svg","Ubuntu Budgie": "ubuntu-budgie.svg","Ubuntu MATE": "ubuntu-mate.svg","Ubuntu Server": "ubuntu-server.svg","Ubuntu Studio": "ubuntu-studio.svg","Ubuntu Touch": "ubuntu-touch.svg","Ubuntu Unity": "ubuntu-unity.svg","Void Linux": "void-linux.svg","Whonix": "whonix.svg","Xubuntu": "xubuntu.svg","Zorin OS": "zorin-os.svg","antiX": "antix.webp","elementary OS": "elementary-os.svg","openSUSE Leap": "opensuse-leap.svg","openSUSE MicroOS": "opensuse-microos.svg","openSUSE Tumbleweed": "opensuse-tumbleweed.svg"};
+
+function catSlug(n) { return String(n).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+function animeCover(n) { return 'img/anime/' + catSlug(n) + '.webp'; }
+function catEsc(s) { return (typeof esc === 'function') ? esc(s) : String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function catNorm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+
+const CAT_PAGE = 24;
+const _catState = {
+    anime: { q: '', genre: 'Todos', shown: CAT_PAGE },
+    linux: { q: '', fam: 'Todas', shown: CAT_PAGE }
+};
+let _catObserver = null;
+function catAutoLoad(id, fn) {
+    if (!('IntersectionObserver' in window)) return;
+    if (!_catObserver) _catObserver = new IntersectionObserver(entries => {
+        entries.forEach(en => { if (en.isIntersecting && en.target._more) en.target._more(); });
+    }, { rootMargin: '400px 0px' });
+    const el = document.getElementById(id);
+    if (el) { el._more = fn; _catObserver.observe(el); }
 }
 
-function renderAnimes(filter) {
-    const grid = document.getElementById('anime-grid');
-    if (!grid) return;
-    const q = (filter || '').toLowerCase();
-    const list = window.ANIMES.filter(a => !q || a.n.toLowerCase().includes(q) || a.g.toLowerCase().includes(q) || a.t.toLowerCase().includes(q));
+function chipsHtml(values, active, counts, onclick) {
+    return values.map(v => `<button class="filter-btn ${v === active ? 'active' : ''}" onclick="${onclick}('${v.replace(/'/g, "\\'")}')">${catEsc(v)} <span class="n">${counts[v] || 0}</span></button>`).join('');
+}
+
+// ───────────── LINUX ─────────────
+const FAMILY_ICON = { 'Arch': '🏔️', 'Debian': '🌀', 'Red Hat': '🎩', 'Independiente': '🧩', 'Servidor': '🖥️', 'Seguridad': '🛡️', 'Gaming': '🎮', 'Escritorio': '💻' };
+function setLinuxFamily(f) { _catState.linux.fam = f; _catState.linux.shown = CAT_PAGE; renderDistros(document.getElementById('linux-search')?.value || ''); }
+function moreDistros() { _catState.linux.shown += CAT_PAGE; renderDistros(document.getElementById('linux-search')?.value || '', true); }
+function distroLogoHtml(d) {
+    const f = window.DISTRO_LOGOS[d.n];
+    const initials = d.n.replace(/[^A-Za-z0-9 ]/g, '').split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+    if (f) return `<div class="distro-logo"><img src="img/linux/${f}" alt="Logo de ${catEsc(d.n)}" loading="lazy" width="38" height="38"></div>`;
+    return `<div class="distro-logo fallback" style="--fb:${d.c || '#1793d1'};">${catEsc(initials)}</div>`;
+}
+function renderDistros(filter, keepScroll) {
+    const grid = document.getElementById('linux-grid');
+    if (!grid || !window.DISTROS) return;
+    const st = _catState.linux;
+    const q = catNorm(filter);
+    if (q !== st.q) { st.q = q; if (!keepScroll) st.shown = CAT_PAGE; }
+    const byQuery = window.DISTROS.filter(d => !q || catNorm(d.n + ' ' + d.f + ' ' + d.b).includes(q));
+    const fams = ['Todas', ...Array.from(new Set(window.DISTROS.map(d => d.f)))];
+    const counts = { 'Todas': byQuery.length }; byQuery.forEach(d => { counts[d.f] = (counts[d.f] || 0) + 1; });
+    const chips = document.getElementById('linux-families');
+    if (chips) chips.innerHTML = fams.map(v => `<button class="filter-btn ${v === st.fam ? 'active' : ''}" onclick="setLinuxFamily('${v}')">${v === 'Todas' ? '🐧' : (FAMILY_ICON[v] || '')} ${catEsc(v)} <span class="n">${counts[v] || 0}</span></button>`).join('');
+    const list = byQuery.filter(d => st.fam === 'Todas' || d.f === st.fam);
+    const total = document.getElementById('linux-count');
+    if (total) total.innerText = list.length + ' / ' + window.DISTROS.length + ' distros';
+    const more = document.getElementById('linux-more');
     if (list.length === 0) {
-        grid.innerHTML = '<div class="card" style="grid-column:1/-1; text-align:center; padding:30px;"><p style="font-size:13px; color:var(--text-muted);">Nada con ese filtro. Buscá mejor.</p></div>';
+        grid.innerHTML = '<div class="empty-state"><div class="es-emoji">🐧</div><h4>Ninguna distro coincide</h4><p>Probá con otro nombre o cambiá la familia.</p></div>';
+        if (more) more.innerHTML = '';
         return;
     }
-    grid.innerHTML = list.map(a => `
-        <div class="card">
-            <div class="text" style="font-size:13px;">${esc(a.n)}</div>
-            <span style="background:rgba(0,212,255,0.1); color:var(--primary); font-size:9px; padding:2px 8px; border-radius:10px;">${esc(a.g)}</span>
-            <span style="background:rgba(255,215,0,0.1); color:var(--gold); font-size:9px; padding:2px 8px; border-radius:10px; margin-left:4px;">${esc(a.t)}</span>
-            <p style="font-size:11px; margin-top:8px;">${esc(a.d)}</p>
+    const shown = list.slice(0, st.shown);
+    grid.innerHTML = shown.map((d, i) => `
+        <div class="card distro-card" style="animation-delay:${Math.min(i % CAT_PAGE, 12) * 25}ms">
+            <div class="distro-top">${distroLogoHtml(d)}
+                <div style="min-width:0;"><div class="distro-name">${catEsc(d.n)}</div>
+                <div class="distro-meta"><span class="chip">${FAMILY_ICON[d.f] || ''} ${catEsc(d.f)}</span><span class="chip green">Base: ${catEsc(d.b)}</span></div></div>
+            </div>
+            <div class="pc-list">
+                <div class="pro"><h5>👍 Ventajas</h5>${d.p.map(p => `<p>${catEsc(p)}</p>`).join('')}</div>
+                <div class="con"><h5>👎 Desventajas</h5>${d.cj.map(c => `<p>${catEsc(c)}</p>`).join('')}</div>
+            </div>
+            <div class="req-box"><div>⚙️ <b>Mínimos:</b> ${catEsc(d.mn)}</div><div style="margin-top:3px;">🚀 <b>Recomendados:</b> ${catEsc(d.mr)}</div></div>
+            ${d.u ? `<a class="distro-link" href="${catEsc(d.u)}" target="_blank" rel="noopener"><i class="fa-solid fa-arrow-up-right-from-square"></i> ${catEsc(d.u.replace(/^https?:\/\/(www\.)?/, ''))}</a>` : ''}
         </div>`).join('');
+    if (more) {
+        more.innerHTML = shown.length < list.length ? `<button class="btn-soft" onclick="moreDistros()"><i class="fa-solid fa-chevron-down"></i> Ver más distros (${list.length - shown.length} restantes)</button>` : `<span class="count-pill">✔ Viste las ${list.length}</span>`;
+        if (shown.length < list.length) catAutoLoad('linux-more', () => { if (document.getElementById('page-linux')?.classList.contains('active')) moreDistros(); });
+    }
+}
+
+// ───────────── ANIME ─────────────
+const GENRE_EMOJI = { 'Sci-Fi': '🚀', 'Mecha': '🤖', 'Acción': '💥', 'Thriller': '🔪', 'Mystery': '🕵️', 'Psicológico': '🧠', 'Dark': '🌑', 'Historico': '🏯', 'Mafia': '🕴️', 'Urbano': '🌆', 'Crime': '🚔', 'Isekai': '🌀', 'Fantasía': '🧙', 'Romance': '💕', 'Drama': '😢', 'Comedia': '😂', 'Slice': '☕', 'Deporte': '🏐', 'Shonen': '🔥', 'Superhéroe': '🦸', 'Aventura': '🗺️' };
+function setAnimeGenre(g) { _catState.anime.genre = g; _catState.anime.shown = CAT_PAGE; renderAnimes(document.getElementById('anime-search')?.value || ''); }
+function moreAnimes() { _catState.anime.shown += CAT_PAGE; renderAnimes(document.getElementById('anime-search')?.value || '', true); }
+function animeFallback(img, name) {
+    const box = img.parentElement; img.remove();
+    if (box) box.insertAdjacentHTML('afterbegin', `<div style="position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:14px;font-weight:800;color:#fff;font-size:15px;background:linear-gradient(135deg,#0b2147,#3a1466);">🎬<br>${catEsc(name)}</div>`);
+}
+function renderAnimes(filter, keepScroll) {
+    const grid = document.getElementById('anime-grid');
+    if (!grid || !window.ANIMES) return;
+    const st = _catState.anime;
+    const q = catNorm(filter);
+    if (q !== st.q) { st.q = q; if (!keepScroll) st.shown = CAT_PAGE; }
+    const byQuery = window.ANIMES.filter(a => !q || catNorm(a.n + ' ' + a.g + ' ' + a.t + ' ' + a.d).includes(q));
+    const genres = ['Todos', ...Array.from(new Set(window.ANIMES.map(a => a.g)))];
+    const counts = { 'Todos': byQuery.length }; byQuery.forEach(a => { counts[a.g] = (counts[a.g] || 0) + 1; });
+    const chips = document.getElementById('anime-genres');
+    if (chips) chips.innerHTML = genres.filter(g => g === 'Todos' || counts[g] || g === st.genre).map(v => `<button class="filter-btn ${v === st.genre ? 'active' : ''}" onclick="setAnimeGenre('${v}')">${v === 'Todos' ? '✨' : (GENRE_EMOJI[v] || '')} ${catEsc(v)} <span class="n">${counts[v] || 0}</span></button>`).join('');
+    const list = byQuery.filter(a => st.genre === 'Todos' || a.g === st.genre);
     const total = document.getElementById('anime-count');
     if (total) total.innerText = list.length + ' / ' + window.ANIMES.length + ' animes';
+    const more = document.getElementById('anime-more');
+    if (list.length === 0) {
+        grid.innerHTML = '<div class="empty-state"><div class="es-emoji">🔍</div><h4>Nada con ese filtro</h4><p>Buscá otro título o cambiá el género.</p></div>';
+        if (more) more.innerHTML = '';
+        return;
+    }
+    const shown = list.slice(0, st.shown);
+    grid.innerHTML = shown.map((a, i) => `
+        <div class="anime-card" tabindex="0" style="animation-delay:${Math.min(i % CAT_PAGE, 12) * 25}ms">
+            <div class="anime-cover">
+                <img src="${animeCover(a.n)}" alt="Portada de ${catEsc(a.n)}" loading="lazy" width="200" height="300" onerror="animeFallback(this, '${catEsc(a.n).replace(/'/g, "\\'")}')">
+                <span class="chip gold">${catEsc(a.t)}</span>
+                <div class="a-desc">${catEsc(a.d)}</div>
+            </div>
+            <div class="anime-info"><div class="a-title">${catEsc(a.n)}</div><div class="a-genre">${GENRE_EMOJI[a.g] || '🎬'} ${catEsc(a.g)}</div></div>
+        </div>`).join('');
+    if (more) {
+        more.innerHTML = shown.length < list.length ? `<button class="btn-soft" onclick="moreAnimes()"><i class="fa-solid fa-chevron-down"></i> Ver más animes (${list.length - shown.length} restantes)</button>` : `<span class="count-pill">✔ Viste los ${list.length}</span>`;
+        if (shown.length < list.length) catAutoLoad('anime-more', () => { if (document.getElementById('page-anime')?.classList.contains('active')) moreAnimes(); });
+    }
 }
