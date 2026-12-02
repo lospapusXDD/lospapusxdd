@@ -19,7 +19,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link rel="preload" as="image" href="img/login_bg.webp">
-    <link rel="stylesheet" href="style.css?v=3">
+    <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
     <div id="debug-error" style="display:none;position:fixed;bottom:10px;left:10px;background:rgba(255,0,0,0.9);color:white;padding:10px 15px;border-radius:8px;z-index:9999999;font-family:monospace;font-size:12px;max-width:90vw;"></div>
@@ -66,10 +66,9 @@
                 <li class="nav-sep"></li>
                 <li class="nav-section-label">Extra</li>
                 <li class="sidebar-item"><a class="sidebar-link" data-page="sugerencias" onclick="switchPage('sugerencias',this);"><i class="fa-solid fa-lightbulb"></i> <span>Sugerencias</span></a></li>
-                <li class="sidebar-item"><a class="sidebar-link ext" href="https://lospapusxdd.github.io/papubank/" target="_blank" rel="noopener"><i class="fa-solid fa-building-columns"></i> <span>PapusBank</span><span class="nav-badge"><i class="fa-solid fa-arrow-up-right-from-square" style="font-size:9px;width:auto;color:inherit;"></i></span></a></li>
-                <li class="sidebar-item admin-only" id="nav-admin-item"><a class="sidebar-link" data-page="admin" onclick="switchPage('admin',this);"><i class="fa-solid fa-user-shield"></i> <span>Admin Panel</span></a></li>
             </ul>
             <div class="sidebar-footer">
+                <a class="sidebar-link admin-only" id="nav-admin-item" data-page="admin" onclick="switchPage('admin',this);"><i class="fa-solid fa-user-shield"></i> <span>Admin Panel</span></a>
                 <a class="papubank-cta" href="https://lospapusxdd.github.io/papubank/" target="_blank" rel="noopener" title="Abrir PapusBank">
                     <span class="pb-ico"><i class="fa-solid fa-building-columns"></i></span>
                     <div><b>Abrir PapusBank</b><small>Misma cuenta del clan</small></div>
@@ -281,7 +280,7 @@
                 <div class="page-title"><i class="fa-solid fa-terminal"></i> Terminal Hacker</div>
                 <p class="page-sub">Escribí <b>help</b> para ver los comandos.</p>
                 <div class="card terminal-card">
-                    <div class="term-bar"><span class="d" style="background:#ff5f57"></span><span class="d" style="background:#febc2e"></span><span class="d" style="background:#28c840"></span><span style="margin-left:8px;">papu@lospapus: ~</span></div>
+                    <div class="term-bar"><span class="d" style="background:#ff5f57"></span><span class="d" style="background:#febc2e"></span><span class="d" style="background:#28c840"></span><span style="margin-left:8px;">papu@lospapus:~</span></div>
                     <div class="term-body">
                         <div id="terminal-output" style="white-space:pre-wrap; word-break:break-word; min-height:220px; color:#1de9b6;">bienvenido al terminal del clan
 escribe un comando (help para ver)</div>
@@ -384,7 +383,7 @@ escribe un comando (help para ver)</div>
                     <i class="fa-solid fa-lock" style="font-size:34px; color:var(--primary);"></i>
                     <h3 style="font-size:16px;">Acceso Administrativo</h3>
                     <p style="font-size:12px; color:var(--text-muted);">Este panel es solo para cuentas con rol admin en la base de datos del clan. Ingresá con tu cuenta admin (botón "Ingresar" arriba) y volvé a esta página.</p>
-                    <div id="admin-pass-error" style="color:var(--danger); font-size:11px; min-height:16px;"></div>
+                    <div id="admin-pass-error" style="color:var(--danger); font-size:11px;"></div>
                     <button class="btn-submit" onclick="showAuthOverlay()"><i class="fa-solid fa-right-to-bracket"></i> INGRESAR</button>
                 </div>
 
@@ -776,8 +775,8 @@ escribe un comando (help para ver)</div>
 
     <!-- JS -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/typed.js/2.0.12/typed.min.js" defer></script>
-    <script src="catalogo.js?v=3"></script>
-    <script src="app.js?v=3"></script>
+    <script src="catalogo.js?v=4"></script>
+    <script src="app.js?v=4"></script>
 
     <!-- ════════════════════════════════════════════════════════════
          API BRIDGE (PapusBank backend — replaces Firebase)
@@ -874,9 +873,11 @@ escribe un comando (help para ver)</div>
                 if (col === 'users' && d.extra_data && typeof d.extra_data === 'object') {
                     flattened = { ...d, ...d.extra_data };
                 }
-                return { ...flattened, id: d.id || d.nick || d.email || String(Math.random()) };
+                const id = d.id || d.nick || d.email || String(Math.random());
+                const data = { ...flattened, id };
+                return { id, data: () => data, ref: id };
             });
-            return { forEach: (cb) => docs.forEach((d) => cb({ id: d.id, data: () => d, ref: d.id })), size: docs.length, docs };
+            return { forEach: (cb) => docs.forEach(cb), size: docs.length, docs };
         } catch(e) { return { forEach: () => {}, size: 0, docs: [] }; }
     };
     window._fbUpdateDoc = async function(ref, data) {

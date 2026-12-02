@@ -826,7 +826,7 @@ function renderAdminStats() {
         gate.style.display = 'flex';
         body.style.display = 'none';
         const gateErr = document.getElementById('admin-pass-error');
-        if (gateErr) gateErr.innerText = 'Este panel es solo para cuentas con admin:true en la base de datos del clan.';
+        if (gateErr) gateErr.innerText = getSessionNick() ? 'Tu cuenta no tiene rol de administrador.' : '';
     } else {
         gate.style.display = 'none';
         body.style.display = 'block';
@@ -1352,7 +1352,7 @@ async function refreshRobloxPresence() {
         _robloxPresence = next;
         _robloxFetched = true;
         try { localStorage.setItem('pap_rbx_thumbs', JSON.stringify(Object.fromEntries(Object.entries(next).filter(([, v]) => v.id && _robloxThumbs[v.id]).map(([k, v]) => [k, _robloxThumbs[v.id]])))); } catch (e) {}
-        renderNicks(); renderNosotros(); renderCumples(); renderComida(); renderPersonajes(); renderMuertes(); updateSessionChrome();
+        renderNicks(); renderNosotros(); renderCumples(); renderComida(); renderPersonajes(); renderMuertes(); renderRanking(); loadChat(); updateSessionChrome();
     } catch (e) {
         _robloxFetched = false;
     } finally {
