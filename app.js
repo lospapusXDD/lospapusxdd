@@ -133,7 +133,7 @@ function updateSessionChrome() {
     const avEl = document.getElementById('sidebar-avatar');
     const heroBtn = document.getElementById('hero-login-btn');
     if (nameEl) nameEl.textContent = nick || 'Invitado';
-    if (subEl) subEl.textContent = nick ? (isCurrentUserAdmin() ? '👑 Admin del clan' : '● Conectado') : 'Tocá para ingresar';
+    if (subEl) subEl.textContent = nick ? (isCurrentUserAdmin() ? '👑 Admin del clan' : '● Conectado') : 'Toca para ingresar';
     if (avEl) avEl.outerHTML = nick ? avatarHtml(nick).replace('class="avatar"', 'class="avatar" id="sidebar-avatar"') : '<div class="avatar" id="sidebar-avatar"><i class="fa-solid fa-user"></i></div>';
     const uw = document.querySelector('#user-widget .avatar');
     if (uw) uw.outerHTML = nick ? avatarHtml(nick) : '<div class="avatar"><i class="fa-solid fa-user"></i></div>';
