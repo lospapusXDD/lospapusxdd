@@ -859,6 +859,13 @@ async function syncUsersFromFB() {
     if (_syncingMembers) return _syncingMembers;
     _syncingMembers = (async () => {
         if (!fbReady()) return [];
+        // Sin sesión la API responde 401 a /users: no la llamamos y mostramos la web vacía como antes.
+        if (!(window._apiToken || localStorage.getItem('papus_jwt'))) {
+            await Promise.resolve();
+            clanMembers = [];
+            renderAllContent();
+            return [];
+        }
         try {
             const snap = await window._fbGetDocs(window._fbCollection(window._db, 'users'));
             const members = [];
