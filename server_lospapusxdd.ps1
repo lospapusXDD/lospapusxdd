@@ -1,5 +1,6 @@
 $port = 5050
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
+$rootFull = [System.IO.Path]::GetFullPath($root).TrimEnd([System.IO.Path]::DirectorySeparatorChar)
 $listener = [System.Net.HttpListener]::new()
 $listener.Prefixes.Add("http://localhost:$port/")
 $listener.Start()
@@ -8,10 +9,12 @@ while ($listener.IsListening) {
     $ctx = $listener.GetContext()
     $req = $ctx.Request
     $res = $ctx.Response
-    $path = $req.Url.AbsolutePath.TrimStart('/')
+    $path = [System.Uri]::UnescapeDataString($req.Url.AbsolutePath).TrimStart('/')
     if ($path -eq '') { $path = 'index.html' }
-    $file = Join-Path $root $path
-    if (Test-Path -LiteralPath $file) {
+    # Solo archivos dentro de la carpeta del sitio (bloquea ../ y rutas absolutas)
+    $file = [System.IO.Path]::GetFullPath((Join-Path $rootFull $path))
+    $inside = $file.StartsWith($rootFull + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)
+    if ($inside -and (Test-Path -LiteralPath $file -PathType Leaf)) {
         $bytes = [System.IO.File]::ReadAllBytes($file)
         $ext = [System.IO.Path]::GetExtension($file).ToLower()
         $mime = switch ($ext) {

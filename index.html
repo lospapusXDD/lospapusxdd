@@ -17,7 +17,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" integrity="sha512-Avb2QiuDEEvB4bZJYdft2mNjVShBftLdPG8FJ0V7irTLQ8Uo0qcPxh4Plq7G5tGm0rU+1SPhVotteLpBERwTkw==" crossorigin="anonymous" referrerpolicy="no-referrer">
     <link rel="preload" as="image" href="img/login_bg.webp">
     <link rel="stylesheet" href="style.css?v=4">
 </head>
@@ -242,7 +242,7 @@
             <!-- PAGE: SUGERENCIAS -->
             <div id="page-sugerencias" class="page">
                 <div class="page-title"><i class="fa-solid fa-lightbulb"></i> Muro de Sugerencias</div>
-                <p class="page-sub">¿Qué le falta a la web o al clan? Dejá tu idea y dale like a las que te gusten.</p>
+                <p class="page-sub">¿Qué le falta a la web o al clan? Dejá tu idea y dale like a las que te gusten.<br><small style="opacity:.8;"><i class="fa-solid fa-circle-info"></i> Por ahora las sugerencias se guardan solo en este dispositivo: los demás no las ven.</small></p>
                 <div class="card static" style="margin-bottom:20px;">
                     <div class="text" style="margin-bottom:10px;"><i class="fa-solid fa-plus" style="color:var(--secondary);margin-right:6px;"></i> Nueva sugerencia</div>
                     <textarea id="sug-input-text" rows="3" maxlength="300" placeholder="Escribe tu sugerencia para el clan..."></textarea>
@@ -429,7 +429,7 @@ escribe un comando (help para ver)</div>
                     <div id="tab-anuncio" class="admin-tab-body">
                         <div class="card">
                             <h3 style="font-size:15px; margin-bottom:10px;"><i class="fa-solid fa-bullhorn"></i> Anuncio Global</h3>
-                            <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">Se mostrará como banner en la parte superior del sitio.</p>
+                            <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">Se mostrará como banner en la parte superior del sitio. <strong>Ojo:</strong> por ahora se guarda solo en este navegador; los demás no lo ven.</p>
                             <input type="text" id="admin-ann-input" maxlength="120" placeholder="Escribe el anuncio (ej: Evento de Blox Fruits este sábado 🔥)" style="width:100%; background:rgba(3,9,20,0.8); border:1px solid var(--dark-border); color:#fff; padding:12px 16px; border-radius:8px; outline:none; font-size:13px; margin-bottom:10px;">
                             <div style="display:flex; gap:10px; flex-wrap:wrap;">
                                 <button class="btn-submit" style="width:auto; padding:10px 20px;" onclick="saveAnnouncement()"><i class="fa-solid fa-floppy-disk"></i> Guardar Anuncio</button>
@@ -526,7 +526,7 @@ escribe un comando (help para ver)</div>
                     <div id="tab-excusas" class="admin-tab-body">
                         <div class="card">
                             <h3 style="font-size:16px; margin-bottom:10px;"><i class="fa-solid fa-comment-dots"></i> Excusas del Generador</h3>
-                            <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">Agrega o quita excusas del generador.</p>
+                            <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">Agrega o quita excusas del generador (se guardan solo en este navegador).</p>
                             <div id="admin-excusas-editor"></div>
                             <div id="admin-excusas-ok" style="font-size:12px; color:var(--secondary); margin-top:8px;"></div>
                         </div>
@@ -573,7 +573,7 @@ escribe un comando (help para ver)</div>
                     <div id="tab-logs" class="admin-tab-body">
                         <div class="card">
                             <h3 style="font-size:16px; margin-bottom:10px;"><i class="fa-solid fa-file-lines"></i> Registro de Acciones del Admin</h3>
-                            <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">Historial de acciones realizadas en este panel.</p>
+                            <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">Historial de acciones realizadas en este panel desde este navegador (no se comparte con otros admins).</p>
                             <div id="admin-logs-list" style="display:flex; flex-direction:column; gap:6px; max-height:320px; overflow-y:auto;"></div>
                             <button class="admin-danger-btn" style="margin-top:10px;" onclick="clearLogs()"><i class="fa-solid fa-trash"></i> Borrar Logs</button>
                         </div>
@@ -774,7 +774,7 @@ escribe un comando (help para ver)</div>
     </div>
 
     <!-- JS -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/typed.js/2.0.12/typed.min.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/typed.js/2.0.12/typed.min.js" integrity="sha512-3J8teBiHrSyaaRBajZyIEtpDsXdPq1gsznKWIVb5CnorQuFhjWGhWe54z8YNnHHr7MZuExb9m5kvf964HiT1Sw==" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
     <script src="catalogo.js?v=4"></script>
     <script src="app.js?v=4"></script>
 
